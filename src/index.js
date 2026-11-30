@@ -184,6 +184,15 @@ export default {
     const baseTag = UPSTREAM_BASE_TAG;
     const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
+    // Replace the original game's browser and Home Screen branding.
+    if (!html.includes('rel="apple-touch-icon"')) {
+      if (/<head\\b[^>]*>/i.test(html)) {
+        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + brandHeadTags);
+      } else {
+        html = brandHeadTags + html;
+      }
+    }
+
 
     // Insert the base and routing patch before the game's own scripts execute.
     if (!/<base\b/i.test(html)) {
