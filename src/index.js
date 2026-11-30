@@ -186,8 +186,9 @@ export default {
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
     // Replace the original game's browser and Home Screen branding.
     if (!html.includes('rel="apple-touch-icon"')) {
-      if (/<head\\b[^>]*>/i.test(html)) {
-        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + brandHeadTags);
+      const headOpen = html.match(/<head[^>]*>/i);
+      if (headOpen) {
+        html = html.replace(headOpen[0], headOpen[0] + brandHeadTags);
       } else {
         html = brandHeadTags + html;
       }
