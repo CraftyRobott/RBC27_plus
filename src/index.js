@@ -60,9 +60,9 @@ export default {
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
 
     // The base element must appear before relative game resource URLs are parsed.
-    if (!/<base\\b/i.test(html)) {
-      if (/<head\\b[^>]*>/i.test(html)) {
-        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
+    if (!/<base\b/i.test(html)) {
+      if (/<head\b[^>]*>/i.test(html)) {
+        html = html.replace(/(<head\b[^>]*>)/i, "$1" + baseTag);
       } else {
         html = baseTag + html;
       }
