@@ -185,9 +185,9 @@ export default {
     const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
     // Apply RBC27+ branding after any original game icon declarations.
-    const closingHead = html.match(/<\\/head>/i);
-    if (closingHead) {
-      html = html.replace(closingHead[0], brandHeadTags + closingHead[0]);
+    const headEnd = html.toLowerCase().lastIndexOf("</head>");
+    if (headEnd >= 0) {
+      html = html.slice(0, headEnd) + brandHeadTags + html.slice(headEnd);
     } else {
       const headOpen = html.match(/<head[^>]*>/i);
       if (headOpen) html = html.replace(headOpen[0], headOpen[0] + brandHeadTags);
