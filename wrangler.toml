@@ -1,0 +1,7 @@
+name = "rbc27-plus"
+main = "src/index.js"
+compatibility_date = "2026-11-29"
+
+[vars]
+UPSTREAM_ORIGIN = "https://rbc27.pages.dev"
+GITHUB_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main"
