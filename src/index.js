@@ -1,5 +1,6 @@
 const DEFAULT_UPSTREAM = "https://rbc27.pages.dev";
 const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
+const DEFAULT_CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@main";
 const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 
 export default {
@@ -7,9 +8,10 @@ export default {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
     const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/$/, "");
+    const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\/$/, "");
 
-    // Backwards-compatible project asset route. The new loader and mods use
-    // GitHub directly, so normal game sessions do not need these Worker routes.
+    // Backwards-compatible project asset route. Normal game assets and mods
+    // are loaded directly from their respective upstream/CDN hosts.
     if (incomingUrl.pathname.startsWith("/__rbc27/")) {
       const relativePath = incomingUrl.pathname.slice("/__rbc27/".length);
       if (!relativePath || relativePath.split("/").includes("..")) {
@@ -35,8 +37,8 @@ export default {
       return new Response(assetResponse.body, { status: assetResponse.status, headers });
     }
 
-    // Only the HTML entry point is proxied. The <base> element makes relative
-    // game asset URLs resolve against the original game host, not this Worker.
+    // Only the HTML entry point is proxied. Relative game assets resolve
+    // against the original game host through the injected <base> element.
     const upstreamUrl = new URL(incomingUrl.pathname + incomingUrl.search, upstreamOrigin);
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete("host");
@@ -55,7 +57,7 @@ export default {
     }
 
     let html = await upstreamResponse.text();
-    const loaderUrl = rawBase + "/public/mod-loader.js";
+    const loaderUrl = cdnBase + "/public/mod-loader.js";
     const baseTag = UPSTREAM_BASE_TAG;
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
 
