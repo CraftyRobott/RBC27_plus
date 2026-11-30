@@ -7,10 +7,21 @@ const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 // during startup, so route dynamically-created relative asset URLs explicitly.
 const ASSET_ORIGIN_PATCH = `(() => {
   const upstream = "https://rbc27.pages.dev/";
+  const upstreamOrigin = new URL(upstream).origin;
+  const scorebugProxyPrefix = "/__rbc27-scorebug";
+  const isScorebugAsset = (pathname) =>
+    /^\\/html5game\\/(?:cw|abc|espn|fox|cbs|nbc)\\//i.test(pathname) ||
+    pathname === "/html5game/v2/lookup.csv";
   const toUpstream = (value) => {
     if (typeof value !== "string" || value === "") return value;
-    if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(value)) return value;
-    try { return new URL(value, upstream).href; } catch { return value; }
+    if (/^(?:data:|blob:|javascript:|#|\\/\\/)/i.test(value)) return value;
+    try {
+      const url = new URL(value, upstream);
+      if (url.origin === upstreamOrigin && isScorebugAsset(url.pathname)) {
+        return location.origin + scorebugProxyPrefix + url.pathname + url.search + url.hash;
+      }
+      return url.href;
+    } catch { return value; }
   };
 
   const imageSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
@@ -80,6 +91,36 @@ export default {
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
     const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/$/, "");
     const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\/$/, "");
+
+    // Same-origin proxy for scorebug artwork and lookup data only.
+    // Normal game assets (including team logos) continue loading directly from
+    // rbc27.pages.dev; only these small scorebug-specific paths use the Worker.
+    if (incomingUrl.pathname.startsWith("/__rbc27-scorebug/")) {
+      const relativePath = incomingUrl.pathname.slice("/__rbc27-scorebug/".length);
+      const allowed =
+        /^html5game\\/(?:cw|abc|espn|fox|cbs|nbc)\\/[A-Za-z0-9._/-]+$/i.test(relativePath) ||
+        relativePath === "html5game/v2/lookup.csv";
+      if (!allowed || relativePath.split("/").includes("..") ||
+          (request.method !== "GET" && request.method !== "HEAD")) {
+        return new Response("Not found", { status: 404 });
+      }
+
+      const assetUrl = new URL(relativePath + incomingUrl.search, upstreamOrigin + "/");
+      const assetHeaders = new Headers(request.headers);
+      assetHeaders.delete("host");
+      const assetResponse = await fetch(new Request(assetUrl.toString(), {
+        method: request.method,
+        headers: assetHeaders,
+        redirect: "follow"
+      }));
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "public, max-age=3600");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
+    }
 
     // Backwards-compatible project asset route. Normal game assets and mods
     // are loaded directly from their respective upstream/CDN hosts.
