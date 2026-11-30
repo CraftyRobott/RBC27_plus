@@ -171,6 +171,15 @@ export default {
     }
 
     let html = await upstreamResponse.text();
+    const iconUrl = rawBase + "/public/rbc27-icon.svg";
+    const manifestUrl = rawBase + "/public/manifest.webmanifest";
+    const brandHeadTags =
+      '<link rel="icon" type="image/svg+xml" href="' + iconUrl + '">' +
+      '<link rel="apple-touch-icon" href="' + iconUrl + '">' +
+      '<link rel="manifest" href="' + manifestUrl + '">' +
+      '<meta name="theme-color" content="#170044">' +
+      '<meta name="apple-mobile-web-app-title" content="RBC27+">';
+
     const loaderUrl = cdnBase + "/public/mod-loader.js";
     const baseTag = UPSTREAM_BASE_TAG;
     const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
