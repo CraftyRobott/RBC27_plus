@@ -1,0 +1,5 @@
+{
+  "enabled": [
+    "mods/example.js"
+  ]
+}
