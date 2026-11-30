@@ -78,8 +78,8 @@ export default {
   async fetch(request, env) {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
-    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\\/$/, "");
-    const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\\/$/, "");
+    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/$/, "");
+    const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\/$/, "");
 
     // Backwards-compatible project asset route. Normal game assets and mods
     // are loaded directly from their respective upstream/CDN hosts.
@@ -134,8 +134,8 @@ export default {
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
 
     // Insert the base and routing patch before the game's own scripts execute.
-    if (!/<base\\b/i.test(html)) {
-      if (/<head\\b[^>]*>/i.test(html)) {
+    if (!/<base\b/i.test(html)) {
+      if (/<head\b[^>]*>/i.test(html)) {
         html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
       } else {
         html = baseTag + html;
@@ -143,7 +143,7 @@ export default {
     }
 
     if (!html.includes('id="rbc27-asset-origin-patch"')) {
-      if (/<head\\b[^>]*>/i.test(html)) {
+      if (/<head\b[^>]*>/i.test(html)) {
         html = html.replace(/(<head\\b[^>]*>)/i, "$1" + assetPatchTag);
       } else {
         html = assetPatchTag + html;
@@ -151,10 +151,10 @@ export default {
     }
 
     if (!html.includes(loaderUrl)) {
-      if (/<\\/head>/i.test(html)) {
-        html = html.replace(/<\\/head>/i, loaderTag + "</head>");
-      } else if (/<\\/body>/i.test(html)) {
-        html = html.replace(/<\\/body>/i, loaderTag + "</body>");
+      if (/<\/head>/i.test(html)) {
+        html = html.replace(/<\/head>/i, loaderTag + "</head>");
+      } else if (/<\/body>/i.test(html)) {
+        html = html.replace(/<\/body>/i, loaderTag + "</body>");
       } else {
         html += loaderTag;
       }
