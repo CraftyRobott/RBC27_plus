@@ -1,6 +1,6 @@
 (() => {
-  const RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
-  const CONFIG_URL = RAW_BASE + "/mods.json";
+  const CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@main";
+  const CONFIG_URL = CDN_BASE + "/mods.json";
 
   async function loadMods() {
     try {
@@ -10,11 +10,18 @@
 
       const enabledMods = Array.isArray(config.enabled) ? config.enabled : [];
       for (const modPath of enabledMods) {
-        if (typeof modPath !== "string" || modPath.split("/").includes("..")) continue;
+        if (
+          typeof modPath !== "string" ||
+          !modPath ||
+          modPath.startsWith("/") ||
+          modPath.split("/").includes("..")
+        ) {
+          console.warn("[RBC27+] Skipping invalid mod path:", modPath);
+          continue;
+        }
 
-        const normalizedPath = modPath.replace(/^\/+/, "");
         const script = document.createElement("script");
-        script.src = RAW_BASE + "/" + normalizedPath;
+        script.src = CDN_BASE + "/" + modPath;
         script.async = false;
         script.onerror = () => console.error("[RBC27+] Failed to load mod:", modPath);
         document.head.appendChild(script);
