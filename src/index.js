@@ -69,10 +69,10 @@ export default {
     }
 
     if (!html.includes(loaderUrl)) {
-      if (/<\\/head>/i.test(html)) {
-        html = html.replace(/<\\/head>/i, loaderTag + "</head>");
-      } else if (/<\\/body>/i.test(html)) {
-        html = html.replace(/<\\/body>/i, loaderTag + "</body>");
+      if (/<\/head>/i.test(html)) {
+        html = html.replace(/<\/head>/i, loaderTag + "</head>");
+      } else if (/<\/body>/i.test(html)) {
+        html = html.replace(/<\/body>/i, loaderTag + "</body>");
       } else {
         html += loaderTag;
       }
