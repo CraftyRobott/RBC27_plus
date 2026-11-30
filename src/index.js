@@ -184,14 +184,14 @@ export default {
     const baseTag = UPSTREAM_BASE_TAG;
     const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
-    // Replace the original game's browser and Home Screen branding.
-    if (!html.includes('rel="apple-touch-icon"')) {
+    // Apply RBC27+ branding after any original game icon declarations.
+    const closingHead = html.match(/<\\/head>/i);
+    if (closingHead) {
+      html = html.replace(closingHead[0], brandHeadTags + closingHead[0]);
+    } else {
       const headOpen = html.match(/<head[^>]*>/i);
-      if (headOpen) {
-        html = html.replace(headOpen[0], headOpen[0] + brandHeadTags);
-      } else {
-        html = brandHeadTags + html;
-      }
+      if (headOpen) html = html.replace(headOpen[0], headOpen[0] + brandHeadTags);
+      else html = brandHeadTags + html;
     }
 
 
