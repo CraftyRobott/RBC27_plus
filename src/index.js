@@ -97,8 +97,10 @@ export default {
     // rbc27.pages.dev; only these small scorebug-specific paths use the Worker.
     if (incomingUrl.pathname.startsWith("/__rbc27-scorebug/")) {
       const relativePath = incomingUrl.pathname.slice("/__rbc27-scorebug/".length);
+      const allowedFolder = ["cw", "abc", "espn", "fox", "cbs", "nbc"]
+        .some(folder => relativePath.startsWith("html5game/" + folder + "/"));
       const allowed =
-        /^html5game\\/(?:cw|abc|espn|fox|cbs|nbc)\\/[A-Za-z0-9._/-]+$/i.test(relativePath) ||
+        (allowedFolder && /^[A-Za-z0-9._/-]+$/.test(relativePath)) ||
         relativePath === "html5game/v2/lookup.csv";
       if (!allowed || relativePath.split("/").includes("..") ||
           (request.method !== "GET" && request.method !== "HEAD")) {
