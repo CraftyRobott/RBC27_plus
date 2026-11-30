@@ -1,6 +1,6 @@
 const DEFAULT_UPSTREAM = "https://rbc27.pages.dev";
 const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
-const DEFAULT_CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@9e3a83d7c953c0bcaf92eb7bcd19a46b6508a3e7";
+const DEFAULT_CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@aef7c4c12dfd79387119251bd670d9fb6d6c6e0e";
 const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 
 // Runs before the game scripts. The game removes its injected <base> element
