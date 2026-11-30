@@ -3,12 +3,83 @@ const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_p
 const DEFAULT_CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@9e3a83d7c953c0bcaf92eb7bcd19a46b6508a3e7";
 const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 
+// Runs before the game scripts. The game removes its injected <base> element
+// during startup, so route dynamically-created relative asset URLs explicitly.
+const ASSET_ORIGIN_PATCH = `(() => {
+  const upstream = "https://rbc27.pages.dev/";
+  const toUpstream = (value) => {
+    if (typeof value !== "string" || value === "") return value;
+    if (/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(value)) return value;
+    try { return new URL(value, upstream).href; } catch { return value; }
+  };
+
+  const imageSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  if (imageSrc && imageSrc.configurable && imageSrc.set) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: imageSrc.configurable,
+      enumerable: imageSrc.enumerable,
+      get: imageSrc.get,
+      set(value) { imageSrc.set.call(this, toUpstream(String(value))); }
+    });
+  }
+
+  const imageSrcset = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "srcset");
+  if (imageSrcset && imageSrcset.configurable && imageSrcset.set) {
+    Object.defineProperty(HTMLImageElement.prototype, "srcset", {
+      configurable: imageSrcset.configurable,
+      enumerable: imageSrcset.enumerable,
+      get: imageSrcset.get,
+      set(value) {
+        const rewritten = String(value).split(",").map(candidate => {
+          const parts = candidate.trim().split(/\\s+/);
+          if (parts[0]) parts[0] = toUpstream(parts[0]);
+          return parts.join(" ");
+        }).join(", ");
+        imageSrcset.set.call(this, rewritten);
+      }
+    });
+  }
+
+  const nativeSetAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function(name, value) {
+    const attr = String(name).toLowerCase();
+    if (attr === "src" || attr === "href") {
+      const tag = this.tagName;
+      if (["IMG", "SCRIPT", "LINK", "SOURCE", "AUDIO", "VIDEO"].includes(tag)) {
+        value = toUpstream(String(value));
+      }
+    } else if (attr === "srcset" && this.tagName === "IMG") {
+      value = String(value).split(",").map(candidate => {
+        const parts = candidate.trim().split(/\\s+/);
+        if (parts[0]) parts[0] = toUpstream(parts[0]);
+        return parts.join(" ");
+      }).join(", ");
+    }
+    return nativeSetAttribute.call(this, name, value);
+  };
+
+  const nativeFetch = window.fetch;
+  window.fetch = function(input, init) {
+    if (typeof input === "string" || input instanceof URL) {
+      input = toUpstream(String(input));
+    }
+    return nativeFetch.call(this, input, init);
+  };
+
+  const nativeXhrOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+    return nativeXhrOpen.call(this, method, toUpstream(String(url)), ...rest);
+  };
+
+  console.info("[RBC27+] Relative game asset routing enabled.");
+})();`;
+
 export default {
   async fetch(request, env) {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
-    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/$/, "");
-    const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\/$/, "");
+    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\\/$/, "");
+    const cdnBase = (env.GITHUB_CDN_BASE || DEFAULT_CDN_BASE).replace(/\\/$/, "");
 
     // Backwards-compatible project asset route. Normal game assets and mods
     // are loaded directly from their respective upstream/CDN hosts.
@@ -37,8 +108,8 @@ export default {
       return new Response(assetResponse.body, { status: assetResponse.status, headers });
     }
 
-    // Only the HTML entry point is proxied. Relative game assets resolve
-    // against the original game host through the injected <base> element.
+    // Only the HTML entry point is proxied. Relative game assets are rewritten
+    // client-side to the original game host, not fetched through this Worker.
     const upstreamUrl = new URL(incomingUrl.pathname + incomingUrl.search, upstreamOrigin);
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete("host");
@@ -59,22 +130,31 @@ export default {
     let html = await upstreamResponse.text();
     const loaderUrl = cdnBase + "/public/mod-loader.js";
     const baseTag = UPSTREAM_BASE_TAG;
+    const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
 
-    // The base element must appear before relative game resource URLs are parsed.
-    if (!/<base\b/i.test(html)) {
-      if (/<head\b[^>]*>/i.test(html)) {
-        html = html.replace(/(<head\b[^>]*>)/i, "$1" + baseTag);
+    // Insert the base and routing patch before the game's own scripts execute.
+    if (!/<base\\b/i.test(html)) {
+      if (/<head\\b[^>]*>/i.test(html)) {
+        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
       } else {
         html = baseTag + html;
       }
     }
 
+    if (!html.includes('id="rbc27-asset-origin-patch"')) {
+      if (/<head\\b[^>]*>/i.test(html)) {
+        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + assetPatchTag);
+      } else {
+        html = assetPatchTag + html;
+      }
+    }
+
     if (!html.includes(loaderUrl)) {
-      if (/<\/head>/i.test(html)) {
-        html = html.replace(/<\/head>/i, loaderTag + "</head>");
-      } else if (/<\/body>/i.test(html)) {
-        html = html.replace(/<\/body>/i, loaderTag + "</body>");
+      if (/<\\/head>/i.test(html)) {
+        html = html.replace(/<\\/head>/i, loaderTag + "</head>");
+      } else if (/<\\/body>/i.test(html)) {
+        html = html.replace(/<\\/body>/i, loaderTag + "</body>");
       } else {
         html += loaderTag;
       }
