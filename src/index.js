@@ -136,7 +136,7 @@ export default {
     // Insert the base and routing patch before the game's own scripts execute.
     if (!/<base\b/i.test(html)) {
       if (/<head\b[^>]*>/i.test(html)) {
-        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
+        html = html.replace(/(<head\b[^>]*>)/i, "$1" + baseTag);
       } else {
         html = baseTag + html;
       }
@@ -144,7 +144,7 @@ export default {
 
     if (!html.includes('id="rbc27-asset-origin-patch"')) {
       if (/<head\b[^>]*>/i.test(html)) {
-        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + assetPatchTag);
+        html = html.replace(/(<head\b[^>]*>)/i, "$1" + assetPatchTag);
       } else {
         html = assetPatchTag + html;
       }
