@@ -1,0 +1,17 @@
+{
+  "name": "RBC27+",
+  "short_name": "RBC27+",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090018",
+  "theme_color": "#170044",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/public/rbc27-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
