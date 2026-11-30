@@ -1,6 +1,7 @@
 (() => {
   const CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@main";
-  const CONFIG_URL = CDN_BASE + "/mods.json";
+  // GitHub raw avoids stale jsDelivr caching of the frequently edited config.
+  const CONFIG_URL = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/mods.json";
 
   async function loadMods() {
     try {
@@ -27,7 +28,7 @@
         document.head.appendChild(script);
       }
 
-      console.info("[RBC27+] Mod loader ready. Enabled mods:", enabledMods.length);
+      console.info("[RBC27+] Mod loader ready. Enabled mods:", enabledMods.length, enabledMods);
     } catch (error) {
       console.error("[RBC27+] Mod loader error:", error);
     }
