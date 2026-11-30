@@ -1,21 +1,22 @@
 const DEFAULT_UPSTREAM = "https://rbc27.pages.dev";
 const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
-const INJECTED_LOADER = "/__rbc27/public/mod-loader.js";
+const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 
 export default {
   async fetch(request, env) {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
-    const rawBase = env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE;
+    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/$/, "");
 
-    // Serve project-owned loader, configuration, and mod files from this GitHub repo.
+    // Backwards-compatible project asset route. The new loader and mods use
+    // GitHub directly, so normal game sessions do not need these Worker routes.
     if (incomingUrl.pathname.startsWith("/__rbc27/")) {
       const relativePath = incomingUrl.pathname.slice("/__rbc27/".length);
-      if (!relativePath || relativePath.includes("..")) {
+      if (!relativePath || relativePath.split("/").includes("..")) {
         return new Response("Not found", { status: 404 });
       }
 
-      const assetUrl = new URL(relativePath, rawBase.endsWith("/") ? rawBase : rawBase + "/");
+      const assetUrl = new URL(relativePath, rawBase + "/");
       const assetResponse = await fetch(assetUrl.toString(), {
         headers: { "User-Agent": "RBC27-Plus-Worker" }
       });
@@ -34,7 +35,8 @@ export default {
       return new Response(assetResponse.body, { status: assetResponse.status, headers });
     }
 
-    // Proxy the live game. The game itself is never copied into this repository.
+    // Only the HTML entry point is proxied. The <base> element makes relative
+    // game asset URLs resolve against the original game host, not this Worker.
     const upstreamUrl = new URL(incomingUrl.pathname + incomingUrl.search, upstreamOrigin);
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete("host");
@@ -47,20 +49,30 @@ export default {
     });
 
     const upstreamResponse = await fetch(upstreamRequest);
-
     const contentType = upstreamResponse.headers.get("content-type") || "";
     if (!contentType.includes("text/html") || request.method === "HEAD") {
       return upstreamResponse;
     }
 
     let html = await upstreamResponse.text();
-    const loaderTag = `<script src="${INJECTED_LOADER}" defer></script>`;
+    const loaderUrl = rawBase + "/public/mod-loader.js";
+    const baseTag = UPSTREAM_BASE_TAG;
+    const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
 
-    if (!html.includes(INJECTED_LOADER)) {
-      if (/<\/head>/i.test(html)) {
-        html = html.replace(/<\/head>/i, loaderTag + "</head>");
-      } else if (/<\/body>/i.test(html)) {
-        html = html.replace(/<\/body>/i, loaderTag + "</body>");
+    // The base element must appear before relative game resource URLs are parsed.
+    if (!/<base\\b/i.test(html)) {
+      if (/<head\\b[^>]*>/i.test(html)) {
+        html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
+      } else {
+        html = baseTag + html;
+      }
+    }
+
+    if (!html.includes(loaderUrl)) {
+      if (/<\\/head>/i.test(html)) {
+        html = html.replace(/<\\/head>/i, loaderTag + "</head>");
+      } else if (/<\\/body>/i.test(html)) {
+        html = html.replace(/<\\/body>/i, loaderTag + "</body>");
       } else {
         html += loaderTag;
       }
@@ -70,6 +82,7 @@ export default {
     responseHeaders.delete("content-length");
     responseHeaders.delete("content-encoding");
     responseHeaders.delete("etag");
+    responseHeaders.set("Cache-Control", "no-store");
 
     return new Response(html, {
       status: upstreamResponse.status,
