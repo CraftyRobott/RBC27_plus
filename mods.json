@@ -1,5 +1,6 @@
 {
   "enabled": [
-    "mods/obvious-banner.js"
+    "mods/obvious-banner.js",
+    "mods/mod-settings.js"
   ]
 }
