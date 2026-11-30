@@ -1,6 +1,6 @@
 const DEFAULT_UPSTREAM = "https://rbc27.pages.dev";
 const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
-const INJECTED_LOADER = "/__rbc27/mod-loader.js";
+const INJECTED_LOADER = "/__rbc27/public/mod-loader.js";
 
 export default {
   async fetch(request, env) {
