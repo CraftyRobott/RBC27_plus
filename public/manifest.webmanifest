@@ -8,10 +8,16 @@
   "theme_color": "#170044",
   "icons": [
     {
+      "src": "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/public/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/public/rbc27-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
