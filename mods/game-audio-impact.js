@@ -11,7 +11,11 @@
     intensity: 70,
     installed: false,
     lastEventAt: 0,
-    lastGain: 0.24
+    lastGain: 0.24,
+    lastCarrier: null,
+    lastBallX: null,
+    playYards: 0,
+    lastDynamicUpdate: 0
   };
   let decayTimer = 0;
 
@@ -57,6 +61,47 @@
     wrapped.__rbc27CrowdOriginal = original;
     window[name] = wrapped;
     return true;
+  }
+
+  function trackLivePlay(ball) {
+    if (!state.enabled || !ball || !ball.gmlholder) {
+      if (state.lastCarrier !== null) {
+        state.lastCarrier = null;
+        state.lastBallX = null;
+        state.playYards = 0;
+        ambientGain(0.24, 1100);
+      }
+      return;
+    }
+
+    const carrier = ball.gmlholder;
+    const x = Number(ball.x);
+    if (!Number.isFinite(x)) return;
+    if (state.lastCarrier !== carrier || state.lastBallX === null) {
+      state.lastCarrier = carrier;
+      state.lastBallX = x;
+      state.playYards = 0;
+      return;
+    }
+
+    const delta = Math.abs(x - state.lastBallX);
+    state.lastBallX = x;
+    // Game field coordinates use approximately 20 pixels per yard.
+    if (delta > 0 && delta < 180) state.playYards += delta / 20;
+
+    const now = Date.now();
+    if (now - state.lastDynamicUpdate < 180) return;
+    state.lastDynamicUpdate = now;
+
+    const yards = state.playYards;
+    let target = 0.24;
+    if (yards >= 2) target = 0.30;
+    if (yards >= 5) target = 0.36;
+    if (yards >= 10) target = 0.44;
+    if (yards >= 18) target = 0.53;
+    if (yards >= 28) target = 0.64;
+    target = 0.24 + (target - 0.24) * (state.intensity / 100);
+    ambientGain(target, 260);
   }
 
   function yardGain(inst, other) {
@@ -106,6 +151,12 @@
       // Negative crowd reaction / turnover-type moments.
       swell(0.48, 2200);
     });
+    // Track the live ball every frame. As the carrier gains ground, the
+    // existing stadium ambience rises gradually instead of waiting for a score.
+    wrap("gml_Object_obj_ball_Step_0", function (inst) {
+      trackLivePlay(inst);
+    });
+
     wrap("gml_Script_s_update_yard_gain", function (inst, other) {
       const yards = yardGain(inst, other);
       if (yards >= 8) {
@@ -172,7 +223,8 @@
     setEnabled, setIntensity,
     getState: () => ({
       enabled: state.enabled, intensity: state.intensity,
-      installed: state.installed, lastGain: state.lastGain
+      installed: state.installed, lastGain: state.lastGain,
+      livePlayYards: state.playYards
     })
   };
   console.info("[RBC27+ Crowd] Mod loaded; waiting for game audio functions.");
