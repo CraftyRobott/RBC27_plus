@@ -17,25 +17,79 @@
     playYards: 0,
     lastDynamicUpdate: 0,
     eventLevel: 0.24,
-    eventUntil: 0
+    eventUntil: 0,
+    desiredAmbientGain: 0.24,
+    ambientAssetRef: null,
+    ambientInstanceId: null,
+    hooks: {}
   };
   let decayTimer = 0;
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
   const getApi = () => ({
     asset: window.YYASSET_REF,
-    gain: window.audio_sound_gain
+    gain: window.audio_sound_gain,
+    play: window.audio_play_sound
   });
 
+  function currentAmbientTarget() {
+    return state.enabled ? clamp(state.desiredAmbientGain, 0.12, 0.8) : 0.2;
+  }
+
   function ambientGain(level, fadeMs) {
-    if (!state.enabled) return;
     const api = getApi();
     if (typeof api.asset !== "function" || typeof api.gain !== "function") return;
+    state.desiredAmbientGain = clamp(level, 0.12, 0.8);
     try {
-      api.gain(api.asset(AMBIENT_ID), clamp(level, 0, 0.8), fadeMs || 0);
-      state.lastGain = level;
+      const sound = state.ambientInstanceId != null
+        ? state.ambientInstanceId : api.asset(AMBIENT_ID);
+      api.gain(sound, currentAmbientTarget(), fadeMs || 0);
+      state.lastGain = currentAmbientTarget();
     } catch (_) {}
   }
+
+  function installAudioInterceptors() {
+    const api = getApi();
+    if (typeof api.asset !== "function") return false;
+    try { state.ambientAssetRef = api.asset(AMBIENT_ID); } catch (_) {}
+    let installed = false;
+
+    if (typeof window.audio_play_sound === "function" &&
+        !window.audio_play_sound.__rbc27CrowdWrapped) {
+      const originalPlay = window.audio_play_sound;
+      const wrappedPlay = function (soundAsset) {
+        const result = originalPlay.apply(this, arguments);
+        try {
+          if (soundAsset === state.ambientAssetRef) {
+            state.ambientInstanceId = result;
+            originalGain(result, currentAmbientTarget(), 0);
+          }
+        } catch (_) {}
+        return result;
+      };
+      wrappedPlay.__rbc27CrowdWrapped = true;
+      window.audio_play_sound = wrappedPlay;
+      installed = true;
+    }
+
+    if (typeof window.audio_sound_gain === "function" &&
+        !window.audio_sound_gain.__rbc27CrowdWrapped) {
+      originalGain = window.audio_sound_gain;
+      const wrappedGain = function (soundId, volume, duration) {
+        if (soundId === state.ambientAssetRef || soundId === state.ambientInstanceId) {
+          volume = currentAmbientTarget();
+          state.lastGain = volume;
+        }
+        return originalGain.call(this, soundId, volume, duration);
+      };
+      wrappedGain.__rbc27CrowdWrapped = true;
+      window.audio_sound_gain = wrappedGain;
+      installed = true;
+    }
+    state.hooks.audio = installed;
+    return installed;
+  }
+  let originalGain = null;
 
   function swell(level, duration) {
     if (!state.enabled) return;
@@ -135,10 +189,13 @@
       typeof window["gml_Script_" + n] === "function"
     );
     if (available.length < 4) return false;
+    installAudioInterceptors();
 
     // The game's own ambience is already started by its controller.
-    wrap("gml_Script_s_sound_audience_idle", function () {
-      window.setTimeout(() => ambientGain(0.24, 900), 0);
+    state.hooks.ambientIdle = wrap("gml_Script_s_sound_audience_idle", function () {
+      // Native code resets this loop to 0.2. The audio_sound_gain interceptor
+      // substitutes our current target so the game cannot flatten the swell.
+      window.setTimeout(() => ambientGain(state.desiredAmbientGain, 900), 0);
     });
 
     wrap("gml_Script_s_sound_audience_catch", function () {
@@ -159,7 +216,7 @@
     });
     // Track the live ball every frame. As the carrier gains ground, the
     // existing stadium ambience rises gradually instead of waiting for a score.
-    wrap("gml_Object_obj_ball_Step_0", function (inst) {
+    state.hooks.ballStep = wrap("gml_Object_obj_ball_Step_0", function (inst) {
       trackLivePlay(inst);
     });
 
@@ -230,7 +287,7 @@
     getState: () => ({
       enabled: state.enabled, intensity: state.intensity,
       installed: state.installed, lastGain: state.lastGain,
-      livePlayYards: state.playYards
+      livePlayYards: state.playYards, hooks: Object.assign({}, state.hooks)
     })
   };
   console.info("[RBC27+ Crowd] Mod loaded; waiting for game audio functions.");
