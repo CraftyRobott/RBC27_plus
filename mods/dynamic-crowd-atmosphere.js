@@ -202,6 +202,19 @@
       id: "test-tense", type: "button", label: "Preview tense crowd",
       buttonLabel: "Play tense", onClick: () => { unlock(); trigger("tense"); }
     });
+    // Restore persisted settings from the shared settings overlay.
+    try {
+      const read = id => {
+        const raw = localStorage.getItem("rbc27plus:setting:" + SECTION + ":" + id);
+        return raw === null ? null : JSON.parse(raw);
+      };
+      const savedEnabled = read("enabled");
+      const savedVolume = read("volume");
+      const savedIntensity = read("intensity");
+      if (savedEnabled !== null) state.enabled = Boolean(savedEnabled);
+      if (savedVolume !== null) state.volume = clamp(savedVolume, 0, 100);
+      if (savedIntensity !== null) state.intensity = clamp(savedIntensity, 0, 100);
+    } catch (_) {}
     return true;
   }
 
