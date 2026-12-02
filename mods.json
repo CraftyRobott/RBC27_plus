@@ -2,6 +2,6 @@
   "enabled": [
     "mods/obvious-banner.js",
     "mods/mod-settings.js",
-    "mods/dynamic-crowd-atmosphere.js"
+    "mods/game-audio-impact.js"
   ]
 }
