@@ -15,7 +15,9 @@
     lastCarrier: null,
     lastBallX: null,
     playYards: 0,
-    lastDynamicUpdate: 0
+    lastDynamicUpdate: 0,
+    eventLevel: 0.24,
+    eventUntil: 0
   };
   let decayTimer = 0;
 
@@ -41,6 +43,8 @@
     const target = 0.24 + (level - 0.24) * scale;
     ambientGain(target, 180);
     state.lastEventAt = Date.now();
+    state.eventLevel = Math.max(state.eventLevel, target);
+    state.eventUntil = state.lastEventAt + (duration || 1800);
     if (decayTimer) window.clearTimeout(decayTimer);
     decayTimer = window.setTimeout(() => {
       if (state.enabled) ambientGain(0.24, 1400);
@@ -101,6 +105,8 @@
     if (yards >= 18) target = 0.53;
     if (yards >= 28) target = 0.64;
     target = 0.24 + (target - 0.24) * (state.intensity / 100);
+    if (now < state.eventUntil) target = Math.max(target, state.eventLevel);
+    else state.eventLevel = 0.24;
     ambientGain(target, 260);
   }
 
