@@ -1,6 +1,7 @@
 {
   "enabled": [
     "mods/obvious-banner.js",
-    "mods/mod-settings.js"
+    "mods/mod-settings.js",
+    "mods/dynamic-crowd-atmosphere.js"
   ]
 }
