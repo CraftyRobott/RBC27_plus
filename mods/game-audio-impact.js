@@ -1,126 +1,131 @@
-// RBC27+ Game Audio Impact
-// Enhances Retro Bowl's own crowd reactions for major moments.
-// No external audio files, custom Audio objects, or replacement sound assets.
+// RBC27+ Dynamic Crowd Atmosphere
+// Uses only Retro Bowl's original ambient crowd loop and reaction sounds.
 (() => {
   "use strict";
-
   if (window.RBC27GameAudioImpact) return;
 
   const SECTION = "game-audio-impact";
+  const AMBIENT_ID = 0x02000014;
   const state = {
     enabled: true,
-    intensity: 65,
-    activeEvent: null,
-    lastEchoAt: 0,
-    installed: false
+    intensity: 70,
+    installed: false,
+    lastEventAt: 0,
+    lastGain: 0.24
   };
+  let decayTimer = 0;
 
-  const clamp = (value, min, max) =>
-    Math.max(min, Math.min(max, Number(value) || 0));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+  const getApi = () => ({
+    asset: window.YYASSET_REF,
+    gain: window.audio_sound_gain
+  });
 
-  function enhanceExistingReaction(sound, priority, loop, nativePlay, context) {
-    const event = state.activeEvent;
-    if (!state.enabled || !event || loop || !sound) return;
-
-    let expectedSound;
+  function ambientGain(level, fadeMs) {
+    if (!state.enabled) return;
+    const api = getApi();
+    if (typeof api.asset !== "function" || typeof api.gain !== "function") return;
     try {
-      if (typeof window.YYASSET_REF !== "function") return;
-      expectedSound = window.YYASSET_REF(
-        event === "positive" ? 0x02000002 : 0x02000001
-      );
-    } catch (_) {
-      return;
-    }
-
-    if (sound !== expectedSound) return;
-
-    const now = Date.now();
-    if (now - state.lastEchoAt < 900) return;
-    state.lastEchoAt = now;
-
-    // Add a quiet second layer of the exact same built-in reaction.
-    // This thickens the moment without introducing or replacing any audio.
-    const layerGain = (state.intensity / 100) *
-      (event === "positive" ? 0.38 : 0.24);
-    const layerPitch = event === "positive" ? 0.94 : 0.97;
-
-    window.setTimeout(() => {
-      if (!state.enabled || state.intensity <= 0 || document.hidden) return;
-      try {
-        const layeredVoice = nativePlay.call(context, sound, priority, false);
-        if (typeof window.audio_sound_gain === "function") {
-          window.audio_sound_gain(layeredVoice, layerGain, 0);
-        }
-        if (typeof window.audio_sound_pitch === "function") {
-          window.audio_sound_pitch(layeredVoice, layerPitch);
-        }
-      } catch (error) {
-        console.debug("[RBC27+ Audio Impact] Could not layer built-in reaction:", error);
-      }
-    }, 85);
+      api.gain(api.asset(AMBIENT_ID), clamp(level, 0, 0.8), fadeMs || 0);
+      state.lastGain = level;
+    } catch (_) {}
   }
 
-  function wrapEventFunction(name, event) {
-    const original = window[name];
-    if (typeof original !== "function" || original.__rbc27ImpactWrapped) return false;
+  function swell(level, duration) {
+    if (!state.enabled) return;
+    const scale = state.intensity / 100;
+    const target = 0.24 + (level - 0.24) * scale;
+    ambientGain(target, 180);
+    state.lastEventAt = Date.now();
+    if (decayTimer) window.clearTimeout(decayTimer);
+    decayTimer = window.setTimeout(() => {
+      if (state.enabled) ambientGain(0.24, 1400);
+    }, duration || 1800);
+  }
 
+  function wrap(name, callback) {
+    const original = window[name];
+    if (typeof original !== "function" || original.__rbc27CrowdWrapped) return false;
     const wrapped = function () {
-      const previous = state.activeEvent;
-      state.activeEvent = event;
-      try {
-        return original.apply(this, arguments);
-      } finally {
-        state.activeEvent = previous;
+      const result = original.apply(this, arguments);
+      try { callback.apply(this, arguments); } catch (error) {
+        console.debug("[RBC27+ Crowd] Event handling skipped:", name, error);
       }
+      return result;
     };
-    wrapped.__rbc27ImpactWrapped = true;
-    wrapped.__rbc27ImpactOriginal = original;
+    wrapped.__rbc27CrowdWrapped = true;
+    wrapped.__rbc27CrowdOriginal = original;
     window[name] = wrapped;
     return true;
   }
 
-  function installHooks() {
+  function yardGain(inst, other) {
+    try {
+      if (!inst || typeof window.yyInst !== "function" ||
+          typeof window.YYASSET_REF !== "function") return 0;
+      const drive = window.yyInst(inst, other, window.YYASSET_REF(0x00000069));
+      if (!drive) return 0;
+      const deadX = clamp(inst.gmlxdead, 300, 2300);
+      return Math.abs(Number(drive.gmlx_scrim) - deadX) / 20;
+    } catch (_) { return 0; }
+  }
+
+  function install() {
     if (state.installed) return true;
-
-    const play = window.audio_play_sound;
-    const gain = window.audio_sound_gain;
-    if (typeof play !== "function" || typeof gain !== "function" ||
-        typeof window.YYASSET_REF !== "function") return false;
-
-    const positiveHook = typeof window.gml_Script_s_sound_audience_fg === "function";
-    const negativeHook = typeof window.gml_Script_s_sound_audience_dis === "function";
-    if (!positiveHook || !negativeHook) return false;
-
-    const wrappedPlay = function (sound, priority, loop) {
-      const voice = play.apply(this, arguments);
-      enhanceExistingReaction(sound, priority, loop, play, this);
-      return voice;
-    };
-    wrappedPlay.__rbc27ImpactWrapped = true;
-    wrappedPlay.__rbc27ImpactOriginal = play;
-    window.audio_play_sound = wrappedPlay;
-
-    const positiveInstalled = wrapEventFunction(
-      "gml_Script_s_sound_audience_fg", "positive"
+    const required = [
+      "s_sound_audience_idle",
+      "s_sound_audience_catch",
+      "s_sound_audience_inc",
+      "s_sound_audience_fg",
+      "s_sound_audience_dis",
+      "s_update_yard_gain"
+    ];
+    const available = required.filter(n =>
+      typeof window["gml_Script_" + n] === "function"
     );
-    const negativeInstalled = wrapEventFunction(
-      "gml_Script_s_sound_audience_dis", "negative"
-    );
+    if (available.length < 4) return false;
 
-    if (!positiveInstalled || !negativeInstalled) {
-      window.audio_play_sound = play;
-      return false;
-    }
+    // The game's own ambience is already started by its controller.
+    wrap("gml_Script_s_sound_audience_idle", function () {
+      window.setTimeout(() => ambientGain(0.24, 900), 0);
+    });
+
+    wrap("gml_Script_s_sound_audience_catch", function () {
+      // A completed catch gets a modest lift; the game's native catch sound remains intact.
+      swell(0.38, 1700);
+    });
+    wrap("gml_Script_s_sound_audience_inc", function () {
+      // Small crowd movement for routine action, not a constant roar.
+      swell(0.30, 1100);
+    });
+    wrap("gml_Script_s_sound_audience_fg", function () {
+      // Touchdown / major positive reaction.
+      swell(0.68, 3000);
+    });
+    wrap("gml_Script_s_sound_audience_dis", function () {
+      // Negative crowd reaction / turnover-type moments.
+      swell(0.48, 2200);
+    });
+    wrap("gml_Script_s_update_yard_gain", function (inst, other) {
+      const yards = yardGain(inst, other);
+      if (yards >= 8) {
+        // Big gain / breakaway: scale the swell with the actual play distance.
+        const target = yards >= 30 ? 0.62 : yards >= 20 ? 0.52 : 0.42;
+        swell(target, yards >= 25 ? 2600 : 1900);
+      }
+    });
 
     state.installed = true;
-    console.info("[RBC27+ Audio Impact] Built-in crowd reaction layering enabled.");
+    ambientGain(0.24, 900);
+    console.info("[RBC27+ Crowd] Dynamic native crowd atmosphere installed.");
     return true;
   }
 
   function setEnabled(value) {
     state.enabled = Boolean(value);
+    if (state.enabled) ambientGain(0.24, 900);
+    else ambientGain(0.2, 900);
   }
-
   function setIntensity(value) {
     state.intensity = clamp(value, 0, 100);
   }
@@ -129,67 +134,46 @@
     const ui = window.RBC27SettingsUI;
     if (!ui || typeof ui.registerSection !== "function" ||
         typeof ui.registerSetting !== "function") return false;
-
     ui.registerSection({
       id: SECTION,
-      title: "Game Audio Impact",
-      description: "Adds subtle weight to major crowd moments using Retro Bowl's original sound effects. Normal gameplay audio is unchanged."
+      title: "Dynamic Crowd Atmosphere",
+      description: "Makes the original stadium crowd swell on catches, big gains and major moments. No added audio files."
     });
-
     ui.registerSetting(SECTION, {
-      id: "enabled",
-      type: "checkbox",
-      label: "Enhance big-moment reactions",
-      description: "Layer a quieter copy of the game's own crowd reaction on major moments.",
-      value: true,
-      onChange: setEnabled
+      id: "enabled", type: "checkbox", label: "Enable dynamic crowd",
+      description: "Adjust the game's original crowd ambience during live play.",
+      value: true, onChange: setEnabled
     });
-
     ui.registerSetting(SECTION, {
-      id: "intensity",
-      type: "range",
-      label: "Impact intensity",
-      description: "Controls how strongly the extra built-in crowd layer comes through.",
-      value: 65,
-      min: 0,
-      max: 100,
-      step: 1,
-      onChange: setIntensity
+      id: "intensity", type: "range", label: "Crowd intensity",
+      description: "Controls how strongly the crowd swells above its normal ambience.",
+      value: 70, min: 0, max: 100, step: 1, onChange: setIntensity
     });
-
     try {
       const read = id => {
-        const raw = localStorage.getItem(
-          "rbc27plus:setting:" + SECTION + ":" + id
-        );
+        const raw = localStorage.getItem("rbc27plus:setting:" + SECTION + ":" + id);
         return raw === null ? null : JSON.parse(raw);
       };
-      const savedEnabled = read("enabled");
-      const savedIntensity = read("intensity");
-      if (savedEnabled !== null) state.enabled = Boolean(savedEnabled);
-      if (savedIntensity !== null) state.intensity = clamp(savedIntensity, 0, 100);
+      const enabled = read("enabled"), intensity = read("intensity");
+      if (enabled !== null) state.enabled = Boolean(enabled);
+      if (intensity !== null) state.intensity = clamp(intensity, 0, 100);
     } catch (_) {}
-
     return true;
   }
 
   const hookTimer = window.setInterval(() => {
-    if (installHooks()) window.clearInterval(hookTimer);
+    if (install()) window.clearInterval(hookTimer);
   }, 250);
-
   const settingsTimer = window.setInterval(() => {
     if (registerSettings()) window.clearInterval(settingsTimer);
   }, 500);
 
   window.RBC27GameAudioImpact = {
-    setEnabled,
-    setIntensity,
+    setEnabled, setIntensity,
     getState: () => ({
-      enabled: state.enabled,
-      intensity: state.intensity,
-      installed: state.installed
+      enabled: state.enabled, intensity: state.intensity,
+      installed: state.installed, lastGain: state.lastGain
     })
   };
-
-  console.info("[RBC27+ Audio Impact] Mod loaded; waiting for game audio hooks.");
+  console.info("[RBC27+ Crowd] Mod loaded; waiting for game audio functions.");
 })();
