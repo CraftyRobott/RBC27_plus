@@ -128,7 +128,8 @@ export default {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
     const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/+$/, "");
-    // Always use the public, Worker-accessible renderer copy. The original source repository is private.\n    const rendererUrl = DEFAULT_RENDERER_URL;
+    // Always use the public, Worker-accessible renderer copy. The original source repository is private.
+    const rendererUrl = DEFAULT_RENDERER_URL;
 
     // Live project-code route. Loader, config, and mods are always fetched from
     // the current GitHub main branch and are never cached by the browser/Worker.
