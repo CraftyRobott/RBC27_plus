@@ -1,0 +1,1 @@
+Place team fight song audio files in this folder. Name each file by the team's UID: <UID>.mp3, <UID>.ogg, or <UID>.wav. See docs/FIGHT_SONGS.md for the complete team UID list. Missing files are skipped without a fallback song.
