@@ -1,5 +1,5 @@
 (() => {
-  const CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@a6b7e7887569c30de7b14a5b49e7b6b30b3bf99";
+  const CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@810900929ce6875bd2f667a94cb51990c09347c9";
   // GitHub raw avoids stale jsDelivr caching of the frequently edited config.
   const CONFIG_URL = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/mods.json";
 
