@@ -100,12 +100,17 @@
     } catch (_) {}
   }
 
-  function onPointerDown() {
+  function onPointerDown(event) {
     unlockAudio();
-    dismissCelebration();
+    if (celebrationPending) {
+      dismissCelebration();
+      // The dismissal tap should not also trigger a game action underneath it.
+      if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+    }
   }
 
-  window.addEventListener("pointerdown", onPointerDown, { passive: true });
+  window.addEventListener("pointerdown", onPointerDown, true);
   window.addEventListener("keydown", unlockAudio);
 
   function getAudio(uid) {
@@ -382,7 +387,7 @@
     destroy() {
       window.clearInterval(pollTimer);
       window.clearInterval(settingsTimer);
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", unlockAudio);
       stop();
       if (cameraPatchInstalled) {
