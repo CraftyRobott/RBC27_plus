@@ -35,16 +35,37 @@
     const api = window.RBCScorebug;
     if (!api) return false;
 
+    // Compare against the renderer's live state, not just our own last write.
+    // The game can recreate/reset its scorebug state between screens or games.
+    const liveForce = String(api.forced || "").toLowerCase();
+    if ((selection === "auto" && !liveForce) || liveForce === selection) {
+      lastApplied = selection;
+      return true;
+    }
+
+    let result;
     if (selection === "auto") {
-      if (typeof api.clearForce === "function") api.clearForce();
-      else if (typeof api.force === "function") api.force("");
+      if (typeof api.clearForce === "function") result = api.clearForce();
+      else if (typeof api.force === "function") result = api.force("");
       else return false;
     } else {
       if (typeof api.force !== "function") return false;
-      api.force(selection);
+      result = api.force(selection);
     }
+
+    const confirmed = String(api.forced || "").toLowerCase();
+    const success = selection === "auto" ? !confirmed : confirmed === selection;
+    if (!success) {
+      console.warn("[RBC27+] Scorebug override was not retained:", {
+        requested: selection,
+        live: confirmed,
+        result
+      });
+      return false;
+    }
+
     lastApplied = selection;
-    console.info("[RBC27+] Scorebug network:", LABELS[selection]);
+    console.info("[RBC27+] Scorebug network applied:", LABELS[selection]);
     return true;
   }
 
@@ -72,7 +93,11 @@
     }
 
     const selection = readSelection();
-    if (selection !== lastApplied) applySelection(selection);
+    const liveForce = String(scorebug.forced || "").toLowerCase();
+    const liveMatches = selection === "auto" ? !liveForce : liveForce === selection;
+    // Reconcile against the actual scorebug state every poll. Do not trust
+    // lastApplied alone: the game may reset its internal override later.
+    if (!liveMatches || lastApplied !== selection) applySelection(selection);
   }
 
   install();
