@@ -24,7 +24,9 @@
           continue;
         }
         const script = document.createElement("script");
-        script.src = LIVE_BASE + modPath;
+        // Script elements can outlive the no-store config fetch in browser caches.
+        // A per-load query string guarantees the current enabled mod source is fetched.
+        script.src = LIVE_BASE + modPath + "?rbc27=" + Date.now();
         script.async = false;
         script.onerror = () => console.error("[RBC27+] Failed to load mod:", modPath);
         document.head.appendChild(script);
