@@ -247,17 +247,17 @@ export default {
       else html = brandHeadTags + html;
     }
 
-    if (!/<base\\b/i.test(html)) {
-      if (/<head\\b[^>]*>/i.test(html)) html = html.replace(/(<head\\b[^>]*>)/i, "$1" + baseTag);
+    if (!/<base\b/i.test(html)) {
+      if (/<head\b[^>]*>/i.test(html)) html = html.replace(/(<head\b[^>]*>)/i, "$1" + baseTag);
       else html = baseTag + html;
     }
     if (!html.includes('id="rbc27-asset-origin-patch"')) {
-      if (/<head\\b[^>]*>/i.test(html)) html = html.replace(/(<head\\b[^>]*>)/i, "$1" + assetPatchTag);
+      if (/<head\b[^>]*>/i.test(html)) html = html.replace(/(<head\b[^>]*>)/i, "$1" + assetPatchTag);
       else html = assetPatchTag + html;
     }
     if (!html.includes(loaderUrl)) {
-      if (/<\\/head>/i.test(html)) html = html.replace(/<\\/head>/i, loaderTag + "</head>");
-      else if (/<\\/body>/i.test(html)) html = html.replace(/<\\/body>/i, loaderTag + "</body>");
+      if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, loaderTag + "</head>");
+      else if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, loaderTag + "</body>");
       else html += loaderTag;
     }
 
