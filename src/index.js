@@ -212,7 +212,12 @@ export default {
       redirect: "follow"
     });
 
-    const upstreamResponse = await fetch(upstreamRequest);
+    const upstreamResponse = await fetchFresh(upstreamUrl.toString(), {
+      method: request.method,
+      headers: upstreamHeaders,
+      body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+      redirect: "follow"
+    });
     const contentType = upstreamResponse.headers.get("content-type") || "";
     if (!contentType.includes("text/html") || request.method === "HEAD") {
       const headers = noStoreHeaders(upstreamResponse.headers);
