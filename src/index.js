@@ -1,6 +1,6 @@
 const DEFAULT_UPSTREAM = "https://rbc27.pages.dev";
 const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main";
-const DEFAULT_RENDERER_URL = "https://raw.githubusercontent.com/CraftyRobott/TFM-s-RBC27/main/retro-bowl-college-27-archive/original/html5game/scorebug.js";
+const DEFAULT_RENDERER_URL = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/public/scorebug/scorebug.js";
 const UPSTREAM_BASE_TAG = '<base href="https://rbc27.pages.dev/">';
 
 // Runs before the game scripts. The game removes its injected <base> element
@@ -128,7 +128,7 @@ export default {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
     const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/+$/, "");
-    const rendererUrl = env.SCOREBUG_RENDERER_URL || DEFAULT_RENDERER_URL;
+    // Always use the public, Worker-accessible renderer copy. The original source repository is private.\n    const rendererUrl = DEFAULT_RENDERER_URL;
 
     // Live project-code route. Loader, config, and mods are always fetched from
     // the current GitHub main branch and are never cached by the browser/Worker.
