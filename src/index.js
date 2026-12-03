@@ -15,6 +15,9 @@ const ASSET_ORIGIN_PATCH = `(() => {
   const toUpstream = (value) => {
     if (typeof value !== "string" || value === "") return value;
     if (/^(?:data:|blob:|javascript:|#|\\/\\/)/i.test(value)) return value;
+    // Keep RBC27+ Worker endpoints on this origin. In particular, the live
+    // mod loader fetches /__rbc27-live/mods.json from this Worker.
+    if (/^\\/(?:__rbc27-live|__rbc27-scorebug|__rbc27)(?:\\/|$)/i.test(value)) return value;
     try {
       const url = new URL(value, upstream);
       if (url.origin === upstreamOrigin && isScorebugAsset(url.pathname)) {
