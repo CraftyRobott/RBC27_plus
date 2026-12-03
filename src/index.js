@@ -197,10 +197,14 @@ export default {
     // the current GitHub main branch and are never cached by the browser/Worker.
     if (incomingUrl.pathname.startsWith("/__rbc27-live/")) {
       const relativePath = incomingUrl.pathname.slice("/__rbc27-live/".length);
+      const isFightSongAsset =
+        relativePath.startsWith("assets/fight-songs/") &&
+        /^assets\/fight-songs\/[0-9]+\.(?:mp3|ogg|wav)$/i.test(relativePath);
       const allowed =
         relativePath === "mods.json" ||
         relativePath === "public/mod-loader.js" ||
-        (relativePath.startsWith("mods/") && /^[A-Za-z0-9._/-]+$/.test(relativePath));
+        (relativePath.startsWith("mods/") && /^[A-Za-z0-9._/-]+$/.test(relativePath)) ||
+        isFightSongAsset;
       if (!allowed || relativePath.split("/").includes("..") ||
           (request.method !== "GET" && request.method !== "HEAD")) {
         return new Response("Not found", { status: 404, headers: noStoreHeaders() });
@@ -211,6 +215,9 @@ export default {
       const headers = noStoreHeaders(upstreamResponse.headers);
       if (relativePath.endsWith(".js")) headers.set("Content-Type", "application/javascript; charset=utf-8");
       if (relativePath.endsWith(".json")) headers.set("Content-Type", "application/json; charset=utf-8");
+      if (/\.mp3$/i.test(relativePath)) headers.set("Content-Type", "audio/mpeg");
+      else if (/\.ogg$/i.test(relativePath)) headers.set("Content-Type", "audio/ogg");
+      else if (/\.wav$/i.test(relativePath)) headers.set("Content-Type", "audio/wav");
       return new Response(upstreamResponse.body, {
         status: upstreamResponse.status,
         statusText: upstreamResponse.statusText,
