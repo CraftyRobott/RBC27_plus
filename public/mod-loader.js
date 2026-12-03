@@ -1,31 +1,38 @@
 (() => {
-  const CDN_BASE = "https://cdn.jsdelivr.net/gh/CraftyRobott/RBC27_plus@810900929ce6875bd2f667a94cb51990c09347c9";
-  // GitHub raw avoids stale jsDelivr caching of the frequently edited config.
-  const CONFIG_URL = "https://raw.githubusercontent.com/CraftyRobott/RBC27_plus/main/mods.json";
+  "use strict";
+
+  // All frequently changed project code is served same-origin by the Worker.
+  // This avoids immutable jsDelivr commit URLs and browser/CDN stale-code issues.
+  const LIVE_BASE = "/__rbc27-live/";
 
   async function loadMods() {
     try {
-      const response = await fetch(CONFIG_URL, { cache: "no-store" });
+      const response = await fetch(LIVE_BASE + "mods.json", {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
+      });
       if (!response.ok) throw new Error("Could not load mod configuration: HTTP " + response.status);
       const config = await response.json();
       const enabledMods = Array.isArray(config.enabled) ? config.enabled : [];
 
       for (const modPath of enabledMods) {
         if (typeof modPath !== "string" || !modPath ||
-            modPath.startsWith("/") || modPath.split("/").includes("..")) {
+            modPath.startsWith("/") || modPath.split("/").includes("..") ||
+            !/^mods\\/[A-Za-z0-9._/-]+$/.test(modPath)) {
           console.warn("[RBC27+] Skipping invalid mod path:", modPath);
           continue;
         }
         const script = document.createElement("script");
-        script.src = CDN_BASE + "/" + modPath;
+        script.src = LIVE_BASE + modPath;
         script.async = false;
         script.onerror = () => console.error("[RBC27+] Failed to load mod:", modPath);
         document.head.appendChild(script);
       }
-      console.info("[RBC27+] Mod loader ready. Enabled mods:", enabledMods.length, enabledMods);
+      console.info("[RBC27+] Live mod loader ready. Enabled mods:", enabledMods.length, enabledMods);
     } catch (error) {
       console.error("[RBC27+] Mod loader error:", error);
     }
   }
+
   loadMods();
 })();
