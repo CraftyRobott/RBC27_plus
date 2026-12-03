@@ -12,8 +12,17 @@
   const POLL_MS = 100;
   const DEFAULT_VOLUME = 80;
 
-  let enabled = true;
-  let volume = DEFAULT_VOLUME;
+  function readStoredSetting(id, fallback) {
+    try {
+      const raw = localStorage.getItem("rbc27plus:setting:" + SECTION + ":" + id);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  let enabled = Boolean(readStoredSetting("enabled", true));
+  let volume = Math.max(0, Math.min(100, number(readStoredSetting("volume", DEFAULT_VOLUME), DEFAULT_VOLUME)));
   let matchupKey = "";
   let previousScores = null;
   let currentAudio = null;
