@@ -3,7 +3,8 @@
 
   // All frequently changed project code is served same-origin by the Worker.
   // This avoids immutable jsDelivr commit URLs and browser/CDN stale-code issues.
-  const LIVE_BASE = "/__rbc27-live/";
+  // Resolve against the Worker origin, not the game's upstream <base> URL.
+  const LIVE_BASE = new URL("/__rbc27-live/", location.origin).href;
 
   async function loadMods() {
     try {
