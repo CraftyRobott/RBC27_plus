@@ -111,7 +111,7 @@ export default {
   async fetch(request, env) {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
-    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\\/$/, "");
+    const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/+$/, "");
     const rendererUrl = env.SCOREBUG_RENDERER_URL || DEFAULT_RENDERER_URL;
 
     // Live project-code route. Loader, config, and mods are always fetched from
