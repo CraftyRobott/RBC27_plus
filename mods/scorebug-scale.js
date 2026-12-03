@@ -33,7 +33,7 @@
   }
 
   function globalScale() {
-    return readNumber(GLOBAL_KEY, DEFAULT_GLOBAL, 50, 150);
+    return readNumber(GLOBAL_KEY, DEFAULT_GLOBAL, 50, 250);
   }
 
   function networkScale(network) {
@@ -50,7 +50,6 @@
     const effective = global * adjustment / 100;
     const signature = [global, network, adjustment, effective].join(":");
 
-    // Only touch the style when a setting or selected broadcast changes.
     if (signature !== lastSignature || canvas.style.transformOrigin !== "center bottom") {
       canvas.style.transformOrigin = "center bottom";
       canvas.style.transform = "scale(" + (effective / 100).toFixed(3) + ")";
@@ -66,7 +65,7 @@
     settings.registerSection({
       id: SECTION_ID,
       title: "Scorebug Size",
-      description: "Adjust the size of every broadcast together, or fine-tune individual networks. Individual values multiply the global scale."
+      description: "Adjust every broadcast together, or fine-tune individual networks. Individual values multiply the global scale."
     });
 
     settings.registerSetting(SECTION_ID, {
@@ -75,7 +74,7 @@
       label: "All scorebugs",
       description: "Master scale applied to CW, ABC, ESPN, FOX, CBS, and NBC.",
       min: 50,
-      max: 150,
+      max: 250,
       step: 5,
       value: DEFAULT_GLOBAL,
       onChange: apply
