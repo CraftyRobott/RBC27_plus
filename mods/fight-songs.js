@@ -301,11 +301,11 @@
         celebrationToken += 1;
         celebrationPending = true;
 
-        // Team index 0 is the home team. Only a human-controlled home score
+        // Team index 1 is the home team. Only a human-controlled home score
         // triggers the midfield-logo camera celebration.
         if (side === humanTeam) {
           playForTeam(uids[side], celebrationToken);
-          if (humanTeam === 0) lockCameraOnMidfield();
+          if (humanTeam === 1) lockCameraOnMidfield();
           else unlockCamera();
         } else {
           // An opponent score should not keep a previous celebration camera
