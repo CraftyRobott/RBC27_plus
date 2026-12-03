@@ -37,6 +37,19 @@ const ASSET_ORIGIN_PATCH = `(() => {
     });
   }
 
+  // GameMaker loads scorebug.js by assigning script.src directly. The
+  // setAttribute hook below does not see that property setter, so intercept it
+  // explicitly to ensure the renderer is served through the Worker proxy.
+  const scriptSrc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, "src");
+  if (scriptSrc && scriptSrc.configurable && scriptSrc.set) {
+    Object.defineProperty(HTMLScriptElement.prototype, "src", {
+      configurable: scriptSrc.configurable,
+      enumerable: scriptSrc.enumerable,
+      get: scriptSrc.get,
+      set(value) { scriptSrc.set.call(this, toUpstream(String(value))); }
+    });
+  }
+
   const imageSrcset = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "srcset");
   if (imageSrcset && imageSrcset.configurable && imageSrcset.set) {
     Object.defineProperty(HTMLImageElement.prototype, "srcset", {
