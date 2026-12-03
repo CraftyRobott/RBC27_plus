@@ -18,7 +18,7 @@
       for (const modPath of enabledMods) {
         if (typeof modPath !== "string" || !modPath ||
             modPath.startsWith("/") || modPath.split("/").includes("..") ||
-            !/^mods\\/[A-Za-z0-9._/-]+$/.test(modPath)) {
+            !/^mods\/[A-Za-z0-9._/-]+$/.test(modPath)) {
           console.warn("[RBC27+] Skipping invalid mod path:", modPath);
           continue;
         }
