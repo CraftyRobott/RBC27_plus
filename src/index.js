@@ -11,7 +11,7 @@ const ASSET_ORIGIN_PATCH = `(() => {
   const scorebugProxyPrefix = "/__rbc27-scorebug";
   const isScorebugAsset = (pathname) =>
     /^\\/html5game\\/(?:cw|abc|espn|fox|cbs|nbc)\\//i.test(pathname) ||
-    pathname === "/html5game/v2/lookup.csv";
+    pathname === "/html5game/v2/lookup.csv" || pathname === "/html5game/scorebug.js";
   const toUpstream = (value) => {
     if (typeof value !== "string" || value === "") return value;
     if (/^(?:data:|blob:|javascript:|#|\\/\\/)/i.test(value)) return value;
@@ -101,22 +101,26 @@ export default {
         .some(folder => relativePath.startsWith("html5game/" + folder + "/"));
       const allowed =
         (allowedFolder && /^[A-Za-z0-9._/-]+$/.test(relativePath)) ||
-        relativePath === "html5game/v2/lookup.csv";
+        relativePath === "html5game/v2/lookup.csv" ||
+        relativePath === "html5game/scorebug.js";
       if (!allowed || relativePath.split("/").includes("..") ||
           (request.method !== "GET" && request.method !== "HEAD")) {
         return new Response("Not found", { status: 404 });
       }
 
-      const assetUrl = new URL(relativePath + incomingUrl.search, upstreamOrigin + "/");
+      const assetUrl = relativePath === "html5game/scorebug.js"
+        ? "https://raw.githubusercontent.com/CraftyRobott/TFM-s-RBC27/c06438eaf8128f5ce9354cce1cb057aabdd9e206/retro-bowl-college-27-archive/original/html5game/scorebug.js"
+        : new URL(relativePath + incomingUrl.search, upstreamOrigin + "/").toString();
       const assetHeaders = new Headers(request.headers);
       assetHeaders.delete("host");
-      const assetResponse = await fetch(new Request(assetUrl.toString(), {
+      const assetResponse = await fetch(new Request(assetUrl, {
         method: request.method,
         headers: assetHeaders,
         redirect: "follow"
       }));
       const headers = new Headers(assetResponse.headers);
-      headers.set("Cache-Control", "public, max-age=3600");
+      headers.set("Cache-Control", relativePath === "html5game/scorebug.js" ? "no-store" : "public, max-age=3600");
+      if (relativePath === "html5game/scorebug.js") headers.set("Content-Type", "application/javascript; charset=utf-8");
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,
