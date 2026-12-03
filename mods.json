@@ -2,6 +2,7 @@
   "enabled": [
     "mods/obvious-banner.js",
     "mods/mod-settings.js",
-    "mods/scorebug-selector.js"
+    "mods/scorebug-selector.js",
+    "mods/scorebug-scale.js"
   ]
 }
