@@ -102,8 +102,7 @@ async function fetchFresh(url, init = {}) {
   return fetch(url, {
     ...init,
     headers,
-    cache: "no-store",
-    cf: { cacheTtl: 0, cacheEverything: false }
+    cache: "no-store"
   });
 }
 
