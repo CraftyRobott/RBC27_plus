@@ -17,7 +17,7 @@ const ASSET_ORIGIN_PATCH = `(() => {
     if (/^(?:data:|blob:|javascript:|#|\\/\\/)/i.test(value)) return value;
     // Keep RBC27+ Worker endpoints on this origin. In particular, the live
     // mod loader fetches /__rbc27-live/mods.json from this Worker.
-    if (/^\\/(?:__rbc27-live|__rbc27-scorebug|__rbc27)(?:\\/|$)/i.test(value)) return value;
+    if (/^\\/(?:__rbc27-live|__rbc27-scorebug|__rbc27)(?:\\/|$)/i.test(value)) return location.origin + value;
     try {
       const url = new URL(value, upstream);
       if (url.origin === upstreamOrigin && isScorebugAsset(url.pathname)) {
@@ -235,7 +235,9 @@ export default {
       '<meta name="theme-color" content="#170044">' +
       '<meta name="apple-mobile-web-app-title" content="RBC27+">';
 
-    const loaderUrl = "/__rbc27-live/public/mod-loader.js";
+    // The upstream <base> tag would otherwise resolve this script against
+    // rbc27.pages.dev. Use an absolute URL to the Worker host.
+    const loaderUrl = "https://rbc27-plus.cr4ften.workers.dev/__rbc27-live/public/mod-loader.js";
     const baseTag = UPSTREAM_BASE_TAG;
     const assetPatchTag = '<script id="rbc27-asset-origin-patch">' + ASSET_ORIGIN_PATCH + '</script>';
     const loaderTag = '<script src="' + loaderUrl + '" defer></script>';
