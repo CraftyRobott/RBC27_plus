@@ -99,12 +99,12 @@ async function fetchFresh(url, init = {}) {
   const headers = new Headers(init.headers || undefined);
   headers.set("Cache-Control", "no-cache");
   headers.set("Pragma", "no-cache");
-  return fetch(new Request(url, {
+  return fetch(url, {
     ...init,
     headers,
     cache: "no-store",
     cf: { cacheTtl: 0, cacheEverything: false }
-  }));
+  });
 }
 
 export default {
@@ -205,13 +205,6 @@ export default {
     const upstreamUrl = new URL(incomingUrl.pathname + incomingUrl.search, upstreamOrigin);
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete("host");
-    const upstreamRequest = new Request(upstreamUrl.toString(), {
-      method: request.method,
-      headers: upstreamHeaders,
-      body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
-      redirect: "follow"
-    });
-
     const upstreamResponse = await fetchFresh(upstreamUrl.toString(), {
       method: request.method,
       headers: upstreamHeaders,
@@ -274,5 +267,12 @@ export default {
       statusText: upstreamResponse.statusText,
       headers: responseHeaders
     });
+    } catch (error) {
+      console.error("[RBC27+] Worker request failed:", error && error.stack ? error.stack : error);
+      return new Response(
+        "RBC27+ Worker error: " + (error && error.message ? error.message : String(error)),
+        { status: 500, headers: noStoreHeaders({ "Content-Type": "text/plain; charset=utf-8" }) }
+      );
+    }
   }
 };
