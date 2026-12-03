@@ -12,9 +12,6 @@
   const POLL_MS = 100;
   const DEFAULT_VOLUME = 80;
   const FADE_DURATION_MS = 900;
-  // The field's midfield logo is centered at x=1300, y=270 in the game's room.
-  // A 480x270 view is a 2x zoom over the normal 960x540 camera view.
-  const CELEBRATION_CAMERA = { x: 1300, y: 270, width: 480, height: 270 };
 
   function readStoredSetting(id, fallback) {
     try {
@@ -35,10 +32,7 @@
   let lastStatus = "Waiting for a live game";
   let celebrationPending = false;
   let celebrationToken = 0;
-  let cameraLocked = false;
-  let cameraSetViewPosOriginal = null;
-  let cameraSetViewSizeOriginal = null;
-  let cameraPatchInstalled = false;
+  let pendingTouchdowns = [false, false];
   let fadeTimer = null;
   const audioCache = new Map();
 
@@ -215,55 +209,15 @@
     }, 25);
   }
 
-  function installCameraPatch() {
-    if (cameraPatchInstalled) return true;
-    const setPos = window.camera_set_view_pos;
-    const setSize = window.camera_set_view_size;
-    if (typeof setPos !== "function" || typeof setSize !== "function") return false;
-    cameraSetViewPosOriginal = setPos;
-    cameraSetViewSizeOriginal = setSize;
-    window.camera_set_view_pos = function(cameraId, x, y) {
-      if (cameraLocked) {
-        return cameraSetViewPosOriginal.call(this, cameraId,
-          CELEBRATION_CAMERA.x - CELEBRATION_CAMERA.width / 2,
-          CELEBRATION_CAMERA.y - CELEBRATION_CAMERA.height / 2);
-      }
-      return cameraSetViewPosOriginal.apply(this, arguments);
-    };
-    window.camera_set_view_size = function(cameraId, width, height) {
-      if (cameraLocked) {
-        return cameraSetViewSizeOriginal.call(this, cameraId,
-          CELEBRATION_CAMERA.width, CELEBRATION_CAMERA.height);
-      }
-      return cameraSetViewSizeOriginal.apply(this, arguments);
-    };
-    cameraPatchInstalled = true;
-    return true;
-  }
-
-  function lockCameraOnMidfield() {
-    if (!installCameraPatch()) {
-      lastStatus = "Fight song playing; waiting for game camera controls";
-      return;
-    }
-    cameraLocked = true;
-  }
-
-  function unlockCamera() {
-    cameraLocked = false;
-  }
-
   function dismissCelebration() {
     if (!celebrationPending) return;
     celebrationPending = false;
-    unlockCamera();
     fadeOutAudio();
     lastStatus = currentAudio ? "Fading out fight song" : "Celebration dismissed";
   }
 
   function stop() {
     celebrationPending = false;
-    unlockCamera();
     clearFade();
     if (currentAudio) {
       currentAudio.pause();
@@ -280,6 +234,7 @@
         !Array.isArray(scores) || scores.length < 2) {
       matchupKey = "";
       previousScores = null;
+      pendingTouchdowns = [false, false];
       return;
     }
 
@@ -291,28 +246,32 @@
     if (key !== matchupKey || !previousScores) {
       matchupKey = key;
       previousScores = currentScores;
+      pendingTouchdowns = [false, false];
       lastStatus = "Monitoring " + uids.join(" vs ");
       return;
     }
 
-    const humanTeam = number(c.gmlhuman_team, -1);
     for (let side = 0; side < 2; side++) {
-      if (currentScores[side] > previousScores[side]) {
-        celebrationToken += 1;
-        celebrationPending = true;
+      const delta = currentScores[side] - previousScores[side];
+      if (delta <= 0) continue;
 
-        // Team index 1 is the home team. Only a human-controlled home score
-        // triggers the midfield-logo camera celebration.
-        if (side === humanTeam) {
-          playForTeam(uids[side], celebrationToken);
-          if (humanTeam === 1) lockCameraOnMidfield();
-          else unlockCamera();
-        } else {
-          // An opponent score should not keep a previous celebration camera
-          // locked, but the next tap still dismisses/fades any playing song.
-          unlockCamera();
-        }
+      // A touchdown is recorded first; wait for the PAT/two-point score update.
+      if (delta === 6) {
+        pendingTouchdowns[side] = true;
+        continue;
       }
+
+      let scoringSide = side;
+      if ((delta === 1 || delta === 2) && pendingTouchdowns.some(Boolean)) {
+        scoringSide = pendingTouchdowns.findIndex(Boolean);
+        pendingTouchdowns = [false, false];
+      } else {
+        pendingTouchdowns[side] = false;
+      }
+
+      celebrationToken += 1;
+      celebrationPending = true;
+      playForTeam(uids[scoringSide], celebrationToken);
     }
     previousScores = currentScores;
   }
@@ -360,7 +319,6 @@
   }, 500);
 
   const pollTimer = window.setInterval(() => {
-    installCameraPatch();
     poll();
   }, POLL_MS);
 
@@ -374,8 +332,6 @@
         lastPlayed,
         lastStatus,
         celebrationPending,
-        cameraLocked,
-        cameraPatchInstalled,
         audioVolume: currentAudio ? currentAudio.volume : null,
         cachedTeams: [...audioCache.entries()].map(([uid, entry]) => ({
           uid, missing: entry.missing, loaded: !!entry.audio, extension: entry.extension
@@ -390,16 +346,6 @@
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", unlockAudio);
       stop();
-      if (cameraPatchInstalled) {
-        if (window.camera_set_view_pos !== cameraSetViewPosOriginal &&
-            window.camera_set_view_pos) {
-          window.camera_set_view_pos = cameraSetViewPosOriginal;
-        }
-        if (window.camera_set_view_size !== cameraSetViewSizeOriginal &&
-            window.camera_set_view_size) {
-          window.camera_set_view_size = cameraSetViewSizeOriginal;
-        }
-      }
       delete window.RBC27FightSongs;
     }
   };
