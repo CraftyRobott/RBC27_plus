@@ -40,13 +40,75 @@ const ASSET_ORIGIN_PATCH = `(() => {
   // GameMaker loads scorebug.js by assigning script.src directly. The
   // setAttribute hook below does not see that property setter, so intercept it
   // explicitly to ensure the renderer is served through the Worker proxy.
+  // The encrypted game pack creates the live scorebug renderer as a Blob.
+  // Retain Blob objects by URL so its source can be patched before execution.
+  const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+  const nativeRevokeObjectURL = URL.revokeObjectURL.bind(URL);
+  const blobSources = new Map();
+  URL.createObjectURL = function(object) {
+    const url = nativeCreateObjectURL(object);
+    if (object instanceof Blob) blobSources.set(url, object);
+    return url;
+  };
+  URL.revokeObjectURL = function(url) {
+    blobSources.delete(String(url));
+    return nativeRevokeObjectURL(url);
+  };
+
   const scriptSrc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, "src");
   if (scriptSrc && scriptSrc.configurable && scriptSrc.set) {
     Object.defineProperty(HTMLScriptElement.prototype, "src", {
       configurable: scriptSrc.configurable,
       enumerable: scriptSrc.enumerable,
       get: scriptSrc.get,
-      set(value) { scriptSrc.set.call(this, toUpstream(String(value))); }
+      set(value) {
+        const originalValue = String(value);
+        const blob = blobSources.get(originalValue);
+        blobSources.delete(originalValue);
+
+        // The live renderer is ~126 KB. Avoid reading the much larger game
+        // bundle or unrelated small image/font Blobs.
+        if (blob && blob.size >= 100000 && blob.size <= 200000) {
+          blob.text().then(source => {
+            const hasD2Rule = source.includes("if (isD2Game(controller)) return 'espn';");
+            const hasForcedRule = source.includes("if (forced && window.RBC27H2HGameplay?.active) return forced;");
+            if (!source.includes("function selectedScorebug(controller)") || !hasD2Rule || !hasForcedRule) {
+              scriptSrc.set.call(this, toUpstream(originalValue));
+              return;
+            }
+
+            // A manual network choice must beat the automatic D2-to-ESPN rule.
+            const patched = source
+              .replace(
+                "if (forced && window.RBC27H2HGameplay?.active) return forced;",
+                "if (forced) return forced;"
+              )
+              .replace(
+                "if (isD2Game(controller)) return 'espn';",
+                "if (!forced && isD2Game(controller)) return 'espn';"
+              );
+
+            if (patched === source) {
+              scriptSrc.set.call(this, toUpstream(originalValue));
+              return;
+            }
+
+            const patchedUrl = nativeCreateObjectURL(
+              new Blob([patched], { type: blob.type || "text/javascript" })
+            );
+            this.addEventListener("load", () => nativeRevokeObjectURL(patchedUrl), { once: true });
+            this.addEventListener("error", () => nativeRevokeObjectURL(patchedUrl), { once: true });
+            scriptSrc.set.call(this, patchedUrl);
+            console.info("[RBC27+] Applied manual scorebug override precedence patch.");
+          }).catch(error => {
+            console.warn("[RBC27+] Could not inspect live scorebug Blob; loading original.", error);
+            scriptSrc.set.call(this, toUpstream(originalValue));
+          });
+          return;
+        }
+
+        scriptSrc.set.call(this, toUpstream(originalValue));
+      }
     });
   }
 
