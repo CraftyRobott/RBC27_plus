@@ -58,6 +58,22 @@
     return true;
   }
 
+  // Older copies of this mod may have registered the master slider at 150%.
+  // Keep the rendered control aligned with the current 250% limit, including
+  // after the settings panel is re-rendered from its existing registration.
+  function syncGlobalSliderLimit() {
+    const rows = document.querySelectorAll(".rbc27-setting-row");
+    for (const row of rows) {
+      if (!/^All scorebugs\\b/.test(row.innerText || "")) continue;
+      const slider = row.querySelector('input[type="range"]');
+      if (slider && slider.max !== "250") slider.max = "250";
+      const valueText = row.querySelector(".rbc27-setting-value");
+      if (slider && valueText && valueText.textContent !== slider.value) {
+        valueText.textContent = slider.value;
+      }
+    }
+  }
+
   function registerSettings() {
     const settings = window.RBC27SettingsUI;
     if (!settings || registered) return;
@@ -110,6 +126,7 @@
   registerSettings();
   window.setInterval(() => {
     registerSettings();
+    syncGlobalSliderLimit();
     apply();
   }, 250);
 
