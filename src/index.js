@@ -109,6 +109,7 @@ async function fetchFresh(url, init = {}) {
 
 export default {
   async fetch(request, env) {
+    try {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = env.UPSTREAM_ORIGIN || DEFAULT_UPSTREAM;
     const rawBase = (env.GITHUB_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/+$/, "");
