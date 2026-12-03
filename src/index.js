@@ -160,21 +160,16 @@ export default {
       const assetUrl = relativePath === "html5game/scorebug.js"
         ? rendererUrl
         : new URL(relativePath + incomingUrl.search, upstreamOrigin + "/").toString();
-      const assetResponse = relativePath === "html5game/scorebug.js"
-        ? await fetchFresh(assetUrl, { method: request.method })
-        : await fetch(new Request(assetUrl, {
-            method: request.method,
-            headers: request.headers,
-            cache: "force-cache",
-            cf: { cacheTtl: 3600, cacheEverything: true }
-          }));
-      const headers = relativePath === "html5game/scorebug.js"
-        ? noStoreHeaders(assetResponse.headers)
-        : new Headers(assetResponse.headers);
+      // Use the same Worker-safe fetch path for artwork and renderer files.
+      // Passing Cloudflare's `cf` options through the Request constructor can
+      // throw before the upstream request is made, returning 500 for every image.
+      const assetResponse = await fetchFresh(assetUrl, {
+        method: request.method,
+        headers: request.headers
+      });
+      const headers = noStoreHeaders(assetResponse.headers);
       if (relativePath === "html5game/scorebug.js") {
         headers.set("Content-Type", "application/javascript; charset=utf-8");
-      } else {
-        headers.set("Cache-Control", "public, max-age=3600");
       }
       return new Response(assetResponse.body, {
         status: assetResponse.status,
